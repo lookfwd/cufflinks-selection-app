@@ -4,7 +4,6 @@ import * as apigateway from "aws-cdk-lib/aws-apigateway";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as ssm from "aws-cdk-lib/aws-ssm";
-import { PythonFunction } from "@aws-cdk/aws-lambda-python-alpha";
 import { Construct } from "constructs";
 import * as path from "path";
 
@@ -43,13 +42,25 @@ export class CufflinkOracleStack extends cdk.Stack {
     );
 
     // Lambda function — The Oracle
-    // Uses PythonFunction for automatic Docker-based dependency bundling
-    // (requires Docker to be running during `cdk deploy`)
-    const oracleFunction = new PythonFunction(this, "CufflinkOracleFunction", {
-      entry: path.join(__dirname, "../../lambda"),
+    // Uses Code.fromAsset with local bundling (no Docker required)
+    const lambdaDir = path.join(__dirname, "../../lambda");
+    const oracleFunction = new lambda.Function(this, "CufflinkOracleFunction", {
       runtime: lambda.Runtime.PYTHON_3_12,
-      index: "handler.py",
-      handler: "lambda_handler",
+      handler: "handler.lambda_handler",
+      code: lambda.Code.fromAsset(lambdaDir, {
+        bundling: {
+          image: lambda.Runtime.PYTHON_3_12.bundlingImage,
+          local: {
+            tryBundle(outputDir: string) {
+              const { execSync } = require("child_process");
+              execSync(
+                `cp -r ${lambdaDir}/*.py ${outputDir} && python3 -m pip install -r ${lambdaDir}/requirements.txt -t ${outputDir} --platform manylinux2014_x86_64 --python-version 3.12 --only-binary=:all: -q`
+              );
+              return true;
+            },
+          },
+        },
+      }),
       timeout: cdk.Duration.seconds(60),
       memorySize: 512,
       environment: {

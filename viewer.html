@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Cufflink Oracle</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-deep: #0a0a1a;
+    --bg-card: #12122a;
+    --bg-card-hover: #1a1a3a;
+    --border: #2a2a5a;
+    --gold: #c8a84e;
+    --gold-dim: #8a7030;
+    --text: #d4d4e8;
+    --text-dim: #8888aa;
+    --text-bright: #eeeef8;
+    --accent-blue: #4a6fa5;
+    --accent-purple: #6a4fa5;
+    --gauge-cri: #4a9a7a;
+    --gauge-aas: #6a5aaa;
+  }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    font-weight: 300;
+    background: var(--bg-deep);
+    color: var(--text);
+    line-height: 1.7;
+    min-height: 100vh;
+  }
+
+  .container { max-width: 800px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+  /* -- Input Area -- */
+  .input-area {
+    margin-bottom: 2rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+  .input-area:focus-within { border-color: var(--gold-dim); }
+
+  .input-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border);
+  }
+  .input-header label {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+  }
+  .input-header button {
+    background: var(--gold);
+    color: var(--bg-deep);
+    border: none;
+    padding: 0.4rem 1rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: background 0.2s;
+  }
+  .input-header button:hover { background: #d4b85e; }
+
+  #jsonInput {
+    width: 100%;
+    min-height: 80px;
+    padding: 1rem;
+    background: var(--bg-deep);
+    color: var(--text-dim);
+    border: none;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 0.75rem;
+    resize: vertical;
+    outline: none;
+  }
+
+  /* -- Visualization -- */
+  .oracle-viz { display: none; }
+  .oracle-viz.active { display: block; }
+
+  .pronouncement-header {
+    text-align: center;
+    padding: 2.5rem 1rem 2rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 2rem;
+  }
+  .pronouncement-header .subtitle {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.25em;
+    color: var(--gold-dim);
+    margin-bottom: 0.75rem;
+  }
+  .pronouncement-header h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 600;
+    font-size: 2rem;
+    color: var(--gold);
+    letter-spacing: 0.02em;
+    margin-bottom: 0.5rem;
+  }
+  .pronouncement-header .date-line {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+  }
+
+  /* -- Scores -- */
+  .scores {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .score-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.25rem;
+    text-align: center;
+  }
+  .score-card .score-label {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--text-dim);
+    margin-bottom: 0.75rem;
+  }
+  .score-value {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+  .score-cri .score-value { color: var(--gauge-cri); }
+  .score-aas .score-value { color: var(--gauge-aas); }
+
+  .score-bar {
+    height: 4px;
+    background: var(--bg-deep);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .score-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.8s ease;
+  }
+  .score-cri .score-bar-fill { background: var(--gauge-cri); }
+  .score-aas .score-bar-fill { background: var(--gauge-aas); }
+
+  /* -- Cosmic Context -- */
+  .cosmic-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+  }
+  .cosmic-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+  }
+  .cosmic-card .cosmic-symbol {
+    font-size: 1.4rem;
+    margin-bottom: 0.25rem;
+  }
+  .cosmic-card .cosmic-label {
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--text-dim);
+    margin-bottom: 0.25rem;
+  }
+  .cosmic-card .cosmic-value {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-bright);
+  }
+
+  /* -- Sections -- */
+  .section {
+    margin-bottom: 1.75rem;
+    padding: 1.25rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .section-label {
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--gold-dim);
+    margin-bottom: 0.75rem;
+  }
+  .section p {
+    color: var(--text);
+    line-height: 1.8;
+  }
+
+  /* -- Reasoning -- */
+  .reasoning p {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.1rem;
+    line-height: 1.9;
+    color: var(--text-bright);
+    margin-bottom: 1rem;
+  }
+  .reasoning p:last-child { margin-bottom: 0; }
+
+  /* -- Cufflink Image -- */
+  .cufflink-image {
+    display: block;
+    max-width: 280px;
+    max-height: 280px;
+    margin: 1.25rem auto 0;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    object-fit: contain;
+    background: var(--bg-card);
+  }
+
+  /* -- Error -- */
+  .error-msg {
+    text-align: center;
+    color: #aa5555;
+    padding: 1rem;
+    font-size: 0.85rem;
+  }
+
+  @media (max-width: 500px) {
+    .scores { grid-template-columns: 1fr; }
+    .pronouncement-header h1 { font-size: 1.5rem; }
+    .container { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <div class="input-area">
+    <div class="input-header">
+      <label>Paste Oracle JSON Response</label>
+      <button onclick="render()">Visualize</button>
+    </div>
+    <textarea id="jsonInput" spellcheck="false" placeholder='{"oracle_pronouncement": {...}, "cosmic_context": {...}}'></textarea>
+  </div>
+
+  <div id="visualization" class="oracle-viz"></div>
+
+</div>
+
+<script>
+const EXAMPLE = {"oracle_pronouncement":{"chosen_cufflink":"Openart Image 1775088225456 026B34Bc 1775088225617 3D6C6120","chromatic_resonance_index":9.35,"accessory_alignment_score":9.7,"planetary_influence":"Wednesday, governed by Mercury, bestows quicksilver energy, amplifying communication, intellectual prowess, and precision. This celestial body demands a choice that reflects a sharp mind and an appreciation for intricate detail, aligning the wearer with the swift currents of thought and innovation.","narrative_arc_position":"This is a 'Genesis moment' in the Latent Space Thought Notebook. The very first entry, this selection is paramount in establishing the wearer's foundational sartorial identity, setting the tone for a rich and evolving narrative of personal style.","reasoning":"The cosmic currents today, under the astute gaze of Mercury and the refined influence of a Waning Gibbous Moon, demand a cufflink that speaks not merely of adornment, but of inner workings, intellect, and sophisticated precision. The wearer's chosen suit, a vibrant medium-dark blue worsted, vibrates at a frequency around 470nm, a hue of thoughtful depth and understated energy. For this, the 'Watch Movement' cufflink (Openart Image 1775088225456 026B34Bc 1775088225617 3D6C6120) is not merely a recommendation; it is an absolute cosmic imperative.\nThe polished silver casing of the 'Watch Movement' cufflink resonates perfectly with Mercury's quicksilver influence, reflecting light with clarity and intellectual dazzle, while aligning with Spring's call for lighter, awakening metals. The crisp white dial provides a harmonious counterpoint to the wearer's pristine white shirt, creating a visual flow that is both elegant and grounding. Crucially, the intricate brass gears, visible beneath the surface, introduce a subtle, warm chromatic hum that prevents the ensemble from becoming too cool or austere, offering a nuanced depth that complements the suit's vibrant blue without clashing. This carefully calibrated interplay of cool silver, pristine white, and warm brass achieves a Chromatic Resonance Index of 9.35, a near-perfect harmonic alignment.\nToday's numerological vibration of 6, signifying harmony and responsibility, finds its ultimate expression in the balanced complexity of the watch mechanism. It speaks to an individual who values order, precision, and the elegant execution of tasks, traits essential for the 'contemplative yet determined' mood and the refined social engagement of a tea party. The Waning Gibbous Moon, a phase of reflection and refinement, is echoed by the intricate internal workings, suggesting a mind that looks beyond the superficial. Furthermore, as a 'Genesis moment' in the Latent Space Thought Notebook, this cufflink choice\u2014with its overt declaration of intellect, meticulousness, and classic sophistication\u2014establishes an Accessory Alignment Score of 9.70. It immediately positions the wearer as a discerning individual whose style narrative will unfold with purposeful elegance and an appreciation for the intricate beauty of life, setting an unparalleled standard for all future selections."},"cosmic_context":{"date":"2026-04-01","moon_phase":"Waning Gibbous","planetary_day":"Wednesday","planetary_energy":"Mercurial","season":"spring","numerological_vibration":{"number":6,"meaning":"harmony and responsibility \u2014 elegant, refined pieces honor social bonds"}}};
+
+const MOON_SYMBOLS = {
+  "New Moon":"\u25CF","Waxing Crescent":"\u263D","First Quarter":"\u25D0","Waxing Gibbous":"\u25D1",
+  "Full Moon":"\u25CB","Waning Gibbous":"\u25D1","Last Quarter":"\u25D0","Waning Crescent":"\u263D"
+};
+
+const PLANET_SYMBOLS = {
+  "Monday":"\u263D","Tuesday":"\u2642","Wednesday":"\u263F","Thursday":"\u2643",
+  "Friday":"\u2640","Saturday":"\u2644","Sunday":"\u2609"
+};
+
+const SEASON_SYMBOLS = {"spring":"\u2600","summer":"\u2600","autumn":"\u2767","winter":"\u2744"};
+
+const IMAGE_DIR = "examples/my_cufflinks";
+const IMAGE_EXTS = ["png", "jpg", "jpeg", "webp"];
+
+function nameToImageSrc(name) {
+  // Reverse the upload_catalog.py naming: .replace("_"," ").replace("-"," ").title()
+  // We can't know which spaces were originally _ vs -, so try multiple variants.
+  const lower = name.toLowerCase();
+  const variants = new Set([
+    lower.replace(/ /g, "_"),                              // all underscores
+    lower.replace(/ /g, "-"),                              // all dashes
+    lower.replace(/ /, "-").replace(/ /g, "_"),            // first dash, rest underscores (openart-image_... pattern)
+  ]);
+  const candidates = [];
+  for (const base of variants) {
+    for (const ext of IMAGE_EXTS) {
+      candidates.push(`${IMAGE_DIR}/${base}.${ext}`);
+    }
+  }
+  return candidates;
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function render() {
+  const input = document.getElementById('jsonInput');
+  const viz = document.getElementById('visualization');
+  let data;
+
+  try {
+    const text = input.value.trim();
+    data = text ? JSON.parse(text) : EXAMPLE;
+  } catch(e) {
+    viz.className = 'oracle-viz active';
+    viz.innerHTML = '<p class="error-msg">Invalid JSON. Please paste a valid Oracle response.</p>';
+    return;
+  }
+
+  const p = data.oracle_pronouncement;
+  const c = data.cosmic_context;
+
+  const moonSym = MOON_SYMBOLS[c.moon_phase] || "\u25CB";
+  const planetSym = PLANET_SYMBOLS[c.planetary_day] || "\u2605";
+  const seasonSym = SEASON_SYMBOLS[c.season] || "\u2605";
+
+  const reasoningHtml = esc(p.reasoning).split('\n').filter(s => s.trim()).map(s => `<p>${s}</p>`).join('');
+  const imgCandidates = nameToImageSrc(p.chosen_cufflink);
+
+  viz.className = 'oracle-viz active';
+  viz.innerHTML = `
+    <div class="pronouncement-header">
+      <div class="subtitle">The Oracle Has Spoken</div>
+      <h1>${esc(p.chosen_cufflink)}</h1>
+      <div class="date-line">${esc(c.date)} &middot; ${esc(c.season)} &middot; ${esc(c.moon_phase)}</div>
+      <img class="cufflink-image" src="${imgCandidates[0]}" data-candidates='${JSON.stringify(imgCandidates)}' data-idx="0" onerror="tryNextImage(this)" alt="${esc(p.chosen_cufflink)}">
+    </div>
+
+    <div class="scores">
+      <div class="score-card score-cri">
+        <div class="score-label">Chromatic Resonance Index</div>
+        <div class="score-value">${p.chromatic_resonance_index.toFixed(2)}</div>
+        <div class="score-bar"><div class="score-bar-fill" style="width:${p.chromatic_resonance_index * 10}%"></div></div>
+      </div>
+      <div class="score-card score-aas">
+        <div class="score-label">Accessory Alignment Score</div>
+        <div class="score-value">${p.accessory_alignment_score.toFixed(2)}</div>
+        <div class="score-bar"><div class="score-bar-fill" style="width:${p.accessory_alignment_score * 10}%"></div></div>
+      </div>
+    </div>
+
+    <div class="cosmic-grid">
+      <div class="cosmic-card">
+        <div class="cosmic-symbol">${moonSym}</div>
+        <div class="cosmic-label">Moon Phase</div>
+        <div class="cosmic-value">${esc(c.moon_phase)}</div>
+      </div>
+      <div class="cosmic-card">
+        <div class="cosmic-symbol">${planetSym}</div>
+        <div class="cosmic-label">Planetary Day</div>
+        <div class="cosmic-value">${esc(c.planetary_day)}</div>
+      </div>
+      <div class="cosmic-card">
+        <div class="cosmic-symbol">${seasonSym}</div>
+        <div class="cosmic-label">Season</div>
+        <div class="cosmic-value">${esc(c.season)}</div>
+      </div>
+      <div class="cosmic-card">
+        <div class="cosmic-symbol">${c.numerological_vibration.number}</div>
+        <div class="cosmic-label">Numerological Vibration</div>
+        <div class="cosmic-value">${esc(c.numerological_vibration.meaning.split('\u2014')[0].trim())}</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-label">Planetary Influence</div>
+      <p>${esc(p.planetary_influence)}</p>
+    </div>
+
+    <div class="section">
+      <div class="section-label">Narrative Arc Position</div>
+      <p>${esc(p.narrative_arc_position)}</p>
+    </div>
+
+    <div class="section reasoning">
+      <div class="section-label">The Oracle's Reasoning</div>
+      ${reasoningHtml}
+    </div>
+  `;
+}
+
+function tryNextImage(img) {
+  const candidates = JSON.parse(img.dataset.candidates);
+  const idx = parseInt(img.dataset.idx) + 1;
+  if (idx < candidates.length) {
+    img.dataset.idx = idx;
+    img.src = candidates[idx];
+  } else {
+    img.style.display = 'none';
+  }
+}
+
+// Pre-load example on page load
+document.getElementById('jsonInput').value = JSON.stringify(EXAMPLE, null, 2);
+render();
+</script>
+
+</body>
+</html>

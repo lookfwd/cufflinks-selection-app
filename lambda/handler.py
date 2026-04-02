@@ -315,18 +315,37 @@ OUTPUT FORMAT (respond in JSON):
 }"""
 
 
+def build_cosmic_context(now: datetime) -> dict:
+    """Calculate all cosmic factors for the given moment."""
+    weekday_name, energy, color, meaning = WEEKDAY_ENERGIES[now.weekday()]
+    return {
+        "date": now.strftime("%Y-%m-%d"),
+        "weekday_name": weekday_name,
+        "energy": energy,
+        "color": color,
+        "meaning": meaning,
+        "moon_phase": get_moon_phase(now),
+        "season": get_season(now),
+        "numerological_vibration": get_numerological_vibration(now),
+    }
+
+
 def build_user_prompt(
     now: datetime,
     mood: str | None,
     occasion: str | None,
     notebook_entries: list[dict],
     catalog_names: list[str],
+    cosmic: dict,
 ) -> str:
     """Construct the cosmic context for the Oracle."""
-    weekday_name, energy, color, meaning = WEEKDAY_ENERGIES[now.weekday()]
-    moon_phase = get_moon_phase(now)
-    season = get_season(now)
-    numerology = get_numerological_vibration(now)
+    weekday_name = cosmic["weekday_name"]
+    energy = cosmic["energy"]
+    color = cosmic["color"]
+    meaning = cosmic["meaning"]
+    moon_phase = cosmic["moon_phase"]
+    season = cosmic["season"]
+    numerology = cosmic["numerological_vibration"]
 
     # Build notebook summary
     notebook_summary = "The Latent Space Thought Notebook is empty — this is a Genesis moment."
@@ -431,8 +450,9 @@ def lambda_handler(event, context):
     notebook_entries = load_thought_notebook(table_name, user_id)
 
     # Build the vision request
+    cosmic = build_cosmic_context(now)
     catalog_names = [c["name"] for c in catalog]
-    user_prompt = build_user_prompt(now, mood, occasion, notebook_entries, catalog_names)
+    user_prompt = build_user_prompt(now, mood, occasion, notebook_entries, catalog_names, cosmic)
 
     # Assemble parts for Gemini using types.Part for proper media handling
     parts = []
@@ -475,7 +495,7 @@ def lambda_handler(event, context):
     client = genai.Client(api_key=api_key)
 
     response = client.models.generate_content(
-        model="gemini-2.0-flash",
+        model="gemini-2.5-flash",
         contents=[{"role": "user", "parts": parts}],
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
@@ -490,8 +510,7 @@ def lambda_handler(event, context):
     oracle_response = json.loads(response.text, parse_float=Decimal)
 
     # Inscribe in the Thought Notebook
-    date_str = now.strftime("%Y-%m-%d")
-    save_to_thought_notebook(table_name, user_id, date_str, oracle_response)
+    save_to_thought_notebook(table_name, user_id, cosmic["date"], oracle_response)
 
     return {
         "statusCode": 200,
@@ -499,12 +518,12 @@ def lambda_handler(event, context):
         "body": json.dumps({
             "oracle_pronouncement": oracle_response,
             "cosmic_context": {
-                "date": date_str,
-                "moon_phase": get_moon_phase(now),
-                "planetary_day": WEEKDAY_ENERGIES[now.weekday()][0],
-                "planetary_energy": WEEKDAY_ENERGIES[now.weekday()][1],
-                "season": get_season(now),
-                "numerological_vibration": get_numerological_vibration(now),
+                "date": cosmic["date"],
+                "moon_phase": cosmic["moon_phase"],
+                "planetary_day": cosmic["weekday_name"],
+                "planetary_energy": cosmic["energy"],
+                "season": cosmic["season"],
+                "numerological_vibration": cosmic["numerological_vibration"],
             },
         }, cls=DecimalEncoder),
     }

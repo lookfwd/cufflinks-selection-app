@@ -7,6 +7,14 @@
 
 Your friend believes his dark suits are "all the same." The Oracle knows better. Where he sees monotony, the Oracle perceives a rich tapestry of chromatic micro-frequencies, fabric personality matrices, and untapped narrative potential. Black wool at 380nm is not black cashmere at 382nm. The Oracle *sees*.
 
+[![The Cufflink Oracle Pitch](https://img.youtube.com/vi/sV4e7wJXoVE/maxresdefault.jpg)](https://www.youtube.com/watch?v=sV4e7wJXoVE)
+
+### Demo Results
+
+| | |
+|:---:|:---:|
+| ![Demo 1](img/test1.png) | ![Demo 2](img/test2.png) |
+
 ---
 
 ## Architecture
@@ -208,7 +216,7 @@ Factors in the narrative arc position from the Thought Notebook. A high AAS mean
 - AWS CLI configured with appropriate credentials
 - Node.js 18+ and npm
 - Python 3.12+
-- Docker (required for automatic Python dependency bundling during `cdk deploy`)
+- pip (Python dependencies are bundled locally during `cdk deploy` — no Docker required)
 - AWS CDK CLI (`npm install -g aws-cdk`)
 - A Gemini API key
 
@@ -247,7 +255,7 @@ The deploy output will show:
 - **ApiUrl** — your Oracle endpoint
 - **CatalogBucketName** — S3 bucket for cufflink images
 
-### 3. Upload Your Cufflink Collection
+### 4. Upload Your Cufflink Collection
 
 Photograph each pair of cufflinks and create optional metadata files:
 
@@ -277,25 +285,46 @@ Upload:
 
 ```bash
 pip install boto3
-python scripts/upload_catalog.py <CatalogBucketName> ./my_cufflinks/
+python scripts/upload_catalog.py <CatalogBucketName> ./examples/my_cufflinks/
 ```
 
-### 4. Consult the Oracle
+### 5. Consult the Oracle
+
+Outfit photos are too large for shell argument limits, so build the JSON payload via a file:
 
 ```bash
-# Encode today's outfit photo
-OUTFIT_B64=$(base64 -i todays_outfit.jpg)
+# Step 1: Base64-encode the outfit photo to a file
+base64 -i todays_outfit.jpg > /tmp/outfit_b64.txt
 
-# Ask the Oracle (include local_time for accurate planetary alignment!)
+# Step 2: Build the JSON request using Python (avoids shell arg limits)
+OUTFIT_B64_FILE=/tmp/outfit_b64.txt python3 -c "
+import json, os
+with open(os.environ['OUTFIT_B64_FILE']) as f:
+    photo = f.read().strip()
+json.dump({
+    'user_id': 'apostolis',
+    'outfit_photo': photo,
+    'local_time': '$(date +%Y-%m-%dT%H:%M:%S%z)',
+    'mood': 'contemplative yet determined',
+    'occasion': 'board meeting'
+}, open('/tmp/oracle_request.json', 'w'))
+"
+
+# Step 3: Ask the Oracle
 curl -X POST https://<api-id>.execute-api.<region>.amazonaws.com/prod/oracle \
   -H "Content-Type: application/json" \
-  -d "{
-    \"user_id\": \"apostolis\",
-    \"outfit_photo\": \"$OUTFIT_B64\",
-    \"local_time\": \"$(date +%Y-%m-%dT%H:%M:%S%z)\",
-    \"mood\": \"contemplative yet determined\",
-    \"occasion\": \"board meeting\"
-  }"
+  -d @/tmp/oracle_request.json
+```
+
+### 6. Visualize the Result
+
+Open `viewer.html` in a browser to see a styled visualization of the Oracle's response. It comes pre-loaded with an example, or paste any Oracle JSON response and click **Visualize**.
+
+If your cufflink images are in `examples/my_cufflinks/` (relative to the HTML file), the chosen cufflink's photo will be displayed automatically. To serve both the viewer and images locally:
+
+```bash
+python3 -m http.server 8090
+# Then open http://localhost:8090/viewer.html
 ```
 
 ---
